@@ -1,0 +1,19 @@
+# binaries
+neonev-api
+*.exe
+*.out
+
+# env
+.env
+.env.*
+!.env.example
+
+# vendor
+vendor/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store

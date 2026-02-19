@@ -1,0 +1,54 @@
+name: Deploy Backend
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: docker build -t backend:latest .
+
+      - name: Save image as tar
+        run: docker save backend:latest | gzip > backend.tar.gz
+
+      - name: Copy image to VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          source: backend.tar.gz
+          target: ~/neonev/
+
+      - name: Deploy on VM
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/neonev
+
+            echo "📦 Loading Docker image..."
+            docker load < ~/neonev/backend.tar.gz
+
+            echo "🔄 Restarting backend..."
+            docker compose up -d --no-deps --force-recreate backend
+
+            echo "🧹 Cleanup..."
+            rm -f ~/neonev/backend.tar.gz
+            docker image prune -f
+
+            echo "✅ Backend deployed!"
+            docker compose ps backend
